@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Simulasi Kelas | Mozaiq Future Academy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ef;color:#123b35;font:16px/1.5 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:28px 4%}header,nav,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header{flex-wrap:wrap;border-bottom:1px solid #ccd7cd;padding-bottom:20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:750;line-height:1.1}.logo span{display:grid;place-items:center;width:48px;height:48px;background:#154e42;color:#dbf798;border-radius:14px 14px 14px 2px;font-weight:850}
+button,input,select{font:inherit;border:1px solid #b9cdc1;color:inherit;background:white;border-radius:9px;padding:9px 12px;min-width:0}button,select,summary{cursor:pointer}button:last-child{background:#144c41;color:white}button:hover{box-shadow:0 0 0 2px #91b89c}
+h1{font-size:clamp(30px,4vw,48px);line-height:1.1;letter-spacing:-.04em;margin:10px 0}h2{font-size:20px;margin:0 0 14px}p{margin:8px 0 20px}.tag{font-size:12px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;margin-top:28px;color:#387062}
+.grid{display:grid;grid-template-columns:4fr 5fr;gap:20px;align-items:start}section{background:white;border:1px solid #dce3da;padding:clamp(16px,2vw,26px);border-radius:20px;margin-bottom:16px;min-width:0}
+label,.row{padding:10px 0;border-bottom:1px solid #eaf0eb;font-size:15px}input{width:41%;flex:none;text-align:right;background:#f4faf6;font-weight:600}select{width:100%}summary{font-weight:700;padding:14px 0}small{display:block;color:#46665d;font-size:14px;margin-top:12px}
+.hero{background:#103f37;color:white;border:0}.hero strong{display:block;color:#dafe9f;font-size:clamp(26px,3.4vw,42px);line-height:1.3;letter-spacing:-.035em;overflow-wrap:anywhere}.hero p{color:#d9ede4;margin:4px 0 18px}.hero .row{border-color:#39625a}.hero small{color:#e4f0ea}
+b{text-align:right;overflow-wrap:anywhere}.loss,.hero .loss{color:#a43222}.hero .loss{color:#ffb7a7}
+table{width:100%;font-size:14px;border-collapse:collapse;text-align:right}td,th{padding:9px 4px;border-bottom:1px solid #e2eae4;overflow-wrap:anywhere}th:first-child,td:first-child{text-align:left}.active{background:#e6f6ce;font-weight:bold}footer{font-size:14px;color:#446057} [hidden]{display:none!important}
+@media(max-width:800px){.grid{display:flex;flex-direction:column;gap:0}.grid>div{width:100%}nav{width:100%}button{flex:1;font-size:14px}input{padding:8px 4px}label,.row{font-size:14px}}
+@media print{nav,footer{display:none}main{padding:0}.grid{display:block}section{break-inside:avoid;padding:12px}.hero,.hero *{color:black!important}label,.row{padding:3px}input,select{padding:2px}body{background:white}}
+</style></head><body><main>
+<header><div class="logo"><span>MFA</span>Mozaiq<br>Future Academy</div><nav><button id="reset">Atur ulang</button><button id="print">Cetak / PDF</button></nav></header>
+<div class="tag">Simulasi program sekolah</div>
+<h1>Berapa peserta agar kelas impas?</h1>
+<p>Ubah jumlah peserta, tarif, dan biaya untuk melihat hasil per bulan. Angka awal hanya contoh untuk diskusi, bukan penawaran harga.</p>
+<div class="grid"><div><section>
+<h2>Rencana kelas</h2>
+<label for="mode">Skema pembayaran</label>
+<select id="mode"><option value="unit">Per peserta per sesi</option><option value="block">Per blok per bulan</option></select>
+<div id="base"></div>
+<details id="more"><summary>Rincian biaya dan durasi</summary><div id="cost"></div>
+<small>Honor dihitung sesuai durasi sesi. Satu kunjungan mencakup semua kelas di sekolah yang sama. Masukkan semua biaya terkait agar hasil mencerminkan kondisi aktual.</small></details>
+</section></div><div aria-live="polite" id="results"></div></div>
+<footer>Semua sekolah diasumsikan memiliki jumlah peserta dan biaya yang sama. Perubahan hanya berlaku di browser ini dan hilang saat halaman dimuat ulang. Gunakan Cetak / PDF untuk menyimpan skenario.</footer>
+</main><script>
+const $=id=>document.getElementById(id);
+const defs=[
+['n','Peserta per sekolah',10,1,500],['s','Jumlah sekolah',1,1,1000],['cap','Kapasitas per kelas',5,1,500],['k','Sesi per bulan',4,1,100],
+['unit','Tarif per peserta per sesi (Rp)',150000],['block','Tarif bulanan per blok (Rp)',1800000],['size','Peserta per blok',15,1,500],
+['m','Mentor per kelas',1,1,50],['d','Menit per sesi',60,1,600],['h','Honor per mentor per jam (Rp)',150000],['tr','Transport per kunjungan (Rp)',75000],['v','Biaya variabel per peserta per bulan (Rp)',75000],['f','Biaya tetap per sekolah per bulan (Rp)',900000],['pct','Potongan dari omzet (%)',0,0,100],['min','Minimum peserta per sekolah',3,1,500],['total','Sesi per program',10,1,1000],['months','Bulan ditagih per program',3,1,100]];
+defs.forEach(([id,name,value,min=0,max=1e9],i)=>{
+$(i<7?'base':'cost').insertAdjacentHTML('beforeend','<label>'+name+'<input type="number" required id="'+id+'" min="'+min+'" max="'+max+'" step="'+(id==='pct'?0.01:1)+'" value="'+value+'"></label>')
+});
+const rp=x=>'Rp'+Math.round(x).toLocaleString('id-ID');
+const row=(name,value)=>'<div class="row">'+name+'<b>'+value+'</b></div>';
+function update(){
+const isBlock=$('mode').value==='block';
+$('unit').parentElement.hidden=isBlock;
+$('block').parentElement.hidden=$('size').parentElement.hidden=!isBlock;
+const values={};
+for(const [id,name] of defs){
+const input=$(id);
+if(input.parentElement.hidden)continue;
+if(!input.validity.valid){
+$('results').innerHTML='<section class="loss" role="alert">Periksa kolom '+name+'. Masukkan nilai antara '+input.min+' dan '+input.max+(id==='pct'?' dengan maksimal dua desimal.':' dalam bilangan bulat.')+'</section>';
+$('print').disabled=true;return}
+values[id]=input.valueAsNumber
+}
+$('print').disabled=false;
+const {n,s,cap,k,unit,block,size,m,d,h,tr,v,f,pct,min,total,months}=values;
+function calc(x,t=k,b=1){
+const groups=Math.ceil(x/cap),rev=s*(isBlock?Math.ceil(x/size)*block*b:x*unit*t);
+const mentor=Math.round(s*t*groups*m*d*h/60),transport=s*t*tr,variable=s*b*x*v,fixed=s*b*f,cut=Math.round(rev*pct/100);
+const cost=mentor+transport+variable+fixed;
+return {groups,rev,mentor,transport,variable,fixed,cut,cost,net:rev-cost-cut}
+}
+const a=calc(n),program=calc(n,total,months);
+let be=min;while(be<=500&&calc(be).net<0)be++;
+const list=[...new Set([min,5,10,15,n,cap,cap+1,be])].filter(x=>x<=500).sort((a,b)=>a-b);
+$('results').innerHTML='<section class="hero">'+(a.net<0?'Defisit':'Surplus')+' per bulan · '+s+' sekolah<strong class="'+(a.net<0?'loss':'')+'">'+rp(Math.abs(a.net))+'</strong><p>'+s*n+' peserta · '+a.groups*s+' kelas · Margin '+(a.rev?(100*a.net/a.rev).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'—')+'</p>'+
+row('Omzet bulanan',rp(a.rev))+row('Biaya operasional',rp(a.cost))+row('Potongan omzet',rp(a.cut))+row('Titik impas pertama per sekolah',be>500?'Belum tercapai hingga 500 peserta':be+' peserta')+
+'<small>'+(n<min?'Jumlah peserta di bawah minimum pembukaan. ':'')+(isBlock?'Setiap blok yang terisi sebagian ditagih penuh. ':'')+'Biaya mentor bertambah saat kelas baru dibuka. Periksa kembali hasil pada jumlah peserta yang ditargetkan.</small></section>'+
+'<section><h2>Perbandingan bulanan</h2><table><thead><tr><th>Peserta / sekolah</th><th>Kelas / sekolah</th><th>Surplus / defisit</th></tr></thead><tbody>'+
+list.map(x=>{const r=calc(x);return '<tr class="'+(x===n?'active':'')+'"><td>'+x+(x<min?' *':'')+'</td><td>'+r.groups+'</td><td class="'+(r.net<0?'loss':'')+'">'+rp(r.net)+'</td></tr>'}).join('')+'</tbody></table><small>Baris hijau menunjukkan pilihan saat ini. * Di bawah minimum pembukaan.</small></section>'+
+'<section><h2>Biaya bulanan seluruh sekolah</h2>'+row('Honor mentor',rp(a.mentor))+row('Transport',rp(a.transport))+row('Biaya variabel',rp(a.variable))+row('Biaya tetap',rp(a.fixed))+'</section>'+
+'<section><h2>Hasil satu program</h2>'+row('Durasi',total+' sesi · '+months+' bulan')+row('Omzet',rp(program.rev))+row('Biaya dan potongan',rp(program.cost+program.cut))+row('Surplus / defisit',rp(program.net))+'<small>Biaya bulanan dihitung penuh, termasuk bulan terakhir. Hasil hanya mencakup biaya dan potongan yang dimasukkan.</small></section>'
+}
+document.oninput=update;$('mode').onchange=update;
+$('reset').onclick=()=>{defs.forEach(([id,,value])=>$(id).value=value);$('mode').value='unit';update()};
+let wasOpen;window.onbeforeprint=()=>{wasOpen=$('more').open;$('more').open=true};window.onafterprint=()=>{$('more').open=wasOpen};
+$('print').onclick=()=>window.print();update()
+</script></body></html>
