@@ -25,8 +25,8 @@ table{width:100%;font-size:14px;border-collapse:collapse;text-align:right}td,th{
 <label for="mode">Skema pembayaran</label>
 <select id="mode"><option value="unit">Per peserta per sesi</option><option value="block">Per blok per bulan</option></select>
 <div id="base"></div>
-<details id="more"><summary>Rincian biaya dan durasi</summary><div id="cost"></div>
-<small>Honor dihitung sesuai durasi sesi. Satu kunjungan mencakup semua kelas di sekolah yang sama. Masukkan semua biaya terkait agar hasil mencerminkan kondisi aktual.</small></details>
+<details id="more"><summary>Ubah rincian biaya, AI dan durasi</summary><div id="cost"></div>
+<small>Honor dihitung sesuai durasi sesi. Satu kunjungan mencakup semua kelas di sekolah yang sama. Biaya AI berlaku per paket per bulan. Masukkan semua biaya terkait agar hasil mencerminkan kondisi aktual.</small></details>
 </section></div><div aria-live="polite" id="results"></div></div>
 <footer>Semua sekolah diasumsikan memiliki jumlah peserta dan biaya yang sama. Perubahan hanya berlaku di browser ini dan hilang saat halaman dimuat ulang. Gunakan Cetak / PDF untuk menyimpan skenario.</footer>
 </main><script>
@@ -34,7 +34,7 @@ const $=id=>document.getElementById(id);
 const defs=[
 ['n','Peserta per sekolah',10,1,500],['s','Jumlah sekolah',1,1,1000],['cap','Kapasitas per kelas',5,1,500],['k','Sesi per bulan',4,1,100],
 ['unit','Tarif per peserta per sesi (Rp)',150000],['block','Tarif bulanan per blok (Rp)',1800000],['size','Peserta per blok',15,1,500],
-['m','Mentor per kelas',1,1,50],['d','Menit per sesi',60,1,600],['h','Honor per mentor per jam (Rp)',150000],['tr','Transport per kunjungan (Rp)',75000],['v','Biaya variabel per peserta per bulan (Rp)',75000],['f','Biaya tetap per sekolah per bulan (Rp)',900000],['pct','Potongan dari omzet (%)',0,0,100],['min','Minimum peserta per sekolah',3,1,500],['total','Sesi per program',10,1,1000],['months','Bulan ditagih per program',3,1,100]];
+['m','Mentor per kelas',1,1,50],['d','Menit per sesi',60,1,600],['h','Honor per mentor per jam (Rp)',150000],['tr','Transport per kunjungan (Rp)',75000],['mat','Bahan per peserta per bulan (Rp)',25000],['lic','Lisensi program per peserta per bulan (Rp)',50000],['infra','Infrastruktur per sekolah per bulan (Rp)',100000],['sup','Dukungan per sekolah per bulan (Rp)',150000],['oh','Manajemen per sekolah per bulan (Rp)',250000],['pro','Google AI Pro mentor per paket (Rp)',309000],['reserve','Cadangan AI per paket (Rp)',91000],['pct','Potongan dari omzet (%)',0,0,100],['min','Minimum peserta per sekolah',3,1,500],['total','Sesi per program',10,1,1000],['months','Bulan ditagih per program',3,1,100]];
 defs.forEach(([id,name,value,min=0,max=1e9],i)=>{
 $(i<7?'base':'cost').insertAdjacentHTML('beforeend','<label>'+name+'<input type="number" required id="'+id+'" min="'+min+'" max="'+max+'" step="'+(id==='pct'?0.01:1)+'" value="'+value+'"></label>')
 });
@@ -54,23 +54,30 @@ $('print').disabled=true;return}
 values[id]=input.valueAsNumber
 }
 $('print').disabled=false;
-const {n,s,cap,k,unit,block,size,m,d,h,tr,v,f,pct,min,total,months}=values;
+const {n,s,cap,k,unit,block,size,m,d,h,tr,mat,lic,infra,sup,oh,pro,reserve,pct,min,total,months}=values;
 function calc(x,t=k,b=1){
 const groups=Math.ceil(x/cap),rev=s*(isBlock?Math.ceil(x/size)*block*b:x*unit*t);
-const mentor=Math.round(s*t*groups*m*d*h/60),transport=s*t*tr,variable=s*b*x*v,fixed=s*b*f,cut=Math.round(rev*pct/100);
-const cost=mentor+transport+variable+fixed;
-return {groups,rev,mentor,transport,variable,fixed,cut,cost,net:rev-cost-cut}
+const mentor=Math.round(s*t*groups*m*d*h/60),transport=s*t*tr,packs=Math.ceil(x*s/6),ai=packs*b*(pro+reserve),variable=s*b*x*(mat+lic),fixed=s*b*(infra+sup+oh),cut=Math.round(rev*pct/100);
+const cost=mentor+transport+variable+fixed+ai;
+return {packs,ai,groups,rev,mentor,transport,variable,fixed,cut,cost,net:rev-cost-cut}
 }
 const a=calc(n),program=calc(n,total,months);
 let be=min;while(be<=500&&calc(be).net<0)be++;
-const list=[...new Set([min,5,10,15,n,cap,cap+1,be])].filter(x=>x<=500).sort((a,b)=>a-b);
+const list=[...new Set([min,5,6,7,10,12,13,15,n,cap,cap+1,be])].filter(x=>x<=500).sort((a,b)=>a-b);
 $('results').innerHTML='<section class="hero">'+(a.net<0?'Defisit':'Surplus')+' per bulan · '+s+' sekolah<strong class="'+(a.net<0?'loss':'')+'">'+rp(Math.abs(a.net))+'</strong><p>'+s*n+' peserta · '+a.groups*s+' kelas · Margin '+(a.rev?(100*a.net/a.rev).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'—')+'</p>'+
 row('Omzet bulanan',rp(a.rev))+row('Biaya operasional',rp(a.cost))+row('Potongan omzet',rp(a.cut))+row('Titik impas pertama per sekolah',be>500?'Belum tercapai hingga 500 peserta':be+' peserta')+
-'<small>'+(n<min?'Jumlah peserta di bawah minimum pembukaan. ':'')+(isBlock?'Setiap blok yang terisi sebagian ditagih penuh. ':'')+'Biaya mentor bertambah saat kelas baru dibuka. Periksa kembali hasil pada jumlah peserta yang ditargetkan.</small></section>'+
-'<section><h2>Perbandingan bulanan</h2><table><thead><tr><th>Peserta / sekolah</th><th>Kelas / sekolah</th><th>Surplus / defisit</th></tr></thead><tbody>'+
-list.map(x=>{const r=calc(x);return '<tr class="'+(x===n?'active':'')+'"><td>'+x+(x<min?' *':'')+'</td><td>'+r.groups+'</td><td class="'+(r.net<0?'loss':'')+'">'+rp(r.net)+'</td></tr>'}).join('')+'</tbody></table><small>Baris hijau menunjukkan pilihan saat ini. * Di bawah minimum pembukaan.</small></section>'+
-'<section><h2>Biaya bulanan seluruh sekolah</h2>'+row('Honor mentor',rp(a.mentor))+row('Transport',rp(a.transport))+row('Biaya variabel',rp(a.variable))+row('Biaya tetap',rp(a.fixed))+'</section>'+
-'<section><h2>Hasil satu program</h2>'+row('Durasi',total+' sesi · '+months+' bulan')+row('Omzet',rp(program.rev))+row('Biaya dan potongan',rp(program.cost+program.cut))+row('Surplus / defisit',rp(program.net))+'<small>Biaya bulanan dihitung penuh, termasuk bulan terakhir. Hasil hanya mencakup biaya dan potongan yang dimasukkan.</small></section>'
+'<small>'+(n<min?'Jumlah peserta di bawah minimum pembukaan. ':'')+(isBlock?'Setiap blok yang terisi sebagian ditagih penuh. ':'')+'Biaya mentor bertambah saat kelas baru dibuka. Setiap tambahan kelompok hingga 6 peserta memerlukan satu paket AI.</small></section>'+
+'<section style="background:#eaf5df"><h2>Anggaran AI per bulan</h2>'+
+row(n*s+' peserta lintas sekolah',a.packs+' paket × '+rp(pro+reserve))+
+row('Google AI Pro mentor · '+a.packs+' × '+rp(pro),rp(a.packs*pro))+
+row('Cadangan · '+a.packs+' × '+rp(reserve),rp(a.packs*reserve))+
+row('<b>Total AI</b>',rp(a.ai))+
+row('Rata-rata per peserta',rp(a.ai/(n*s)))+row('Per peserta per sesi',rp(a.ai/(n*s*k)))+
+'<small>Satu paket anggaran mencakup hingga 6 peserta. Jumlah peserta semua sekolah dibagi 6 dan dibulatkan ke atas. Ini anggaran penggunaan oleh mentor, bukan 6 akun siswa. Harga dapat diubah di rincian biaya.</small></section>'+
+'<section><h2>Perbandingan bulanan</h2><table><thead><tr><th>Peserta / sekolah</th><th>Paket AI total</th><th>Surplus / defisit</th></tr></thead><tbody>'+
+list.map(x=>{const r=calc(x);return '<tr class="'+(x===n?'active':'')+'"><td>'+x+(x<min?' *':'')+'</td><td>'+r.packs+'</td><td class="'+(r.net<0?'loss':'')+'">'+rp(r.net)+'</td></tr>'}).join('')+'</tbody></table><small>Baris hijau menunjukkan pilihan saat ini. * Di bawah minimum pembukaan.</small></section>'+
+'<section><h2>Biaya bulanan seluruh sekolah</h2>'+row('Honor mentor',rp(a.mentor))+row('Transport',rp(a.transport))+row('AI termasuk cadangan',rp(a.ai))+row('Bahan pembelajaran',rp(n*s*mat))+row('Lisensi program (asumsi)',rp(n*s*lic))+row('Infrastruktur',rp(s*infra))+row('Dukungan operasional',rp(s*sup))+row('Manajemen',rp(s*oh))+row('<b>Total operasional</b>',rp(a.cost))+'</section>'+
+'<section><h2>Hasil satu program</h2>'+row('Durasi',total+' sesi · '+months+' bulan')+row('Omzet',rp(program.rev))+row('AI selama program (termasuk dalam biaya)',rp(program.ai))+row('Biaya dan potongan',rp(program.cost+program.cut))+row('Surplus / defisit',rp(program.net))+'<small>Biaya bulanan dihitung penuh, termasuk bulan terakhir. Hasil hanya mencakup biaya dan potongan yang dimasukkan.</small></section>'
 }
 document.oninput=update;$('mode').onchange=update;
 $('reset').onclick=()=>{defs.forEach(([id,,value])=>$(id).value=value);$('mode').value='unit';update()};
